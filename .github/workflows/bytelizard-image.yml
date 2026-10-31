@@ -1,0 +1,70 @@
+# Builds the OIDC preview image that kube-apps runs for Seerr. This workflow
+# exists only on the ByteLizard fork's bytelizard/oidc-preview branch, which is
+# upstream PR #2715 (native OpenID Connect login) plus this file and the Node
+# base-image bump from v3.5.1.
+#
+# Upstream's preview-new-oidc tag was last built 2026-09-18, before the v3.5.0
+# security fixes; the PR head has them, so this rebuilds from it instead.
+#
+# Image: ghcr.io/bytelizard/seerr, linux/amd64 only (every cluster node).
+# Tags: `oidc-preview` + `sha-…`. kube-apps pins a digest and changes it only
+# after a config backup and an OIDC/Jellyfin login check.
+name: OIDC preview image
+
+on:
+  push:
+    branches: [bytelizard/oidc-preview]
+  workflow_dispatch:
+
+concurrency:
+  group: oidc-preview-image-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  build-push:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Commit timestamp
+        id: ts
+        run: echo "TIMESTAMP=$(git log -1 --pretty=%ct)" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-buildx-action@v4.3.0
+
+      - uses: docker/login-action@v4.6.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - id: meta
+        uses: docker/metadata-action@v6.2.0
+        with:
+          images: ghcr.io/${{ github.repository_owner }}/seerr
+          tags: |
+            type=raw,value=oidc-preview
+            type=sha
+          labels: |
+            org.opencontainers.image.version=oidc-preview
+
+      - uses: docker/build-push-action@v7.3.0
+        with:
+          context: .
+          file: ./Dockerfile
+          platforms: linux/amd64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          build-args: |
+            COMMIT_TAG=${{ github.sha }}
+            SOURCE_DATE_EPOCH=${{ steps.ts.outputs.TIMESTAMP }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+          provenance: false
