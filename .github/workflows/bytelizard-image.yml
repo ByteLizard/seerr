@@ -1,10 +1,11 @@
-# Builds the OIDC preview image that kube-apps runs for Seerr. This workflow
-# exists only on the ByteLizard fork's bytelizard/oidc-preview branch, which is
-# upstream PR #2715 (native OpenID Connect login) plus this file and the Node
-# base-image bump from v3.5.1.
+# Builds the OIDC preview image for Seerr. This workflow exists only on the
+# ByteLizard fork's bytelizard/oidc-preview branch, which is upstream PR #2715
+# (native OpenID Connect login) plus this file and one Dockerfile change.
 #
-# Upstream's preview-new-oidc tag was last built 2026-09-18, before the v3.5.0
-# security fixes; the PR head has them, so this rebuilds from it instead.
+# The Dockerfile change: upstream's base image moved to dhi.io (Docker Hardened
+# Images) on 2026-11-26, which only pulls with a Docker Hub login. This fork has
+# none, so both FROM lines use the public Node image that v3.5.2 was built on,
+# and the final stage creates /app, which that image does not ship.
 #
 # Image: ghcr.io/bytelizard/seerr, linux/amd64 only (every cluster node).
 # Tags: `oidc-preview` + `sha-…`. kube-apps pins a digest and changes it only
